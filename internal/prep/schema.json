@@ -1,0 +1,93 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items",
+    "questions"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "steps",
+          "blocked"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "name",
+                "content",
+                "needs",
+                "gives",
+                "note",
+                "seconds"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "prep",
+                    "app",
+                    "watch",
+                    "wait"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "description": "short human-readable step name, in the language of the item"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "prep only: full script text"
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "gives": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "description": "app only: what to do on the device"
+                },
+                "seconds": {
+                  "type": "integer",
+                  "description": "wait only"
+                }
+              }
+            }
+          },
+          "blocked": {
+            "type": "string",
+            "description": "empty, or what you could not prepare and what the user must provide (for example in the PRD or the project notes)"
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "anything a reviewer should decide, in the language of the items"
+    }
+  }
+}
