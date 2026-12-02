@@ -1,0 +1,157 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "requirements",
+    "checks",
+    "questions"
+  ],
+  "properties": {
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text",
+          "prd_quote"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "prd_quote": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "scope",
+          "title",
+          "requirement_ids",
+          "given",
+          "do",
+          "expect",
+          "basis",
+          "rules"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "new",
+              "affected"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "requirement_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "given": {
+            "type": "string"
+          },
+          "do": {
+            "type": "string"
+          },
+          "expect": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "kind",
+                "method",
+                "path",
+                "body",
+                "visible",
+                "text",
+                "count",
+                "origin",
+                "why"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "request",
+                    "log",
+                    "screen"
+                  ]
+                },
+                "method": {
+                  "type": "string",
+                  "description": "request rules only, else empty"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "request rules only, else empty"
+                },
+                "body": {
+                  "type": "string",
+                  "description": "request rules only: count only requests whose body contains this text; empty for any body"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "log text, or for screen rules what must be visible / not visible"
+                },
+                "visible": {
+                  "type": "boolean",
+                  "description": "screen rules: true if the text must be visible at the end of the window, false if it must not be. Ignored for other kinds."
+                },
+                "count": {
+                  "type": "string",
+                  "description": "request and log rules; empty for screen"
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "prd",
+                    "assumption"
+                  ]
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
