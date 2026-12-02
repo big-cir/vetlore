@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "parts",
+    "blocked",
+    "notes"
+  ],
+  "properties": {
+    "parts": {
+      "type": "array",
+      "description": "what the step does, in order. Usually one flow.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "content"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "flow",
+              "shell"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "full Maestro flow YAML, or a full sh script"
+          }
+        }
+      }
+    },
+    "blocked": {
+      "type": "string",
+      "description": "empty, or what is missing and what the user must provide"
+    },
+    "notes": {
+      "type": "string",
+      "description": "short note for the reviewer, in the language of the check"
+    }
+  }
+}

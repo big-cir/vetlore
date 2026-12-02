@@ -1,0 +1,76 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "cause",
+    "confidence",
+    "evidence",
+    "code",
+    "next"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string"
+    },
+    "cause": {
+      "type": "string",
+      "enum": [
+        "app",
+        "server",
+        "check",
+        "tool",
+        "unknown"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "what"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "code": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "what"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "next": {
+      "type": "string"
+    }
+  }
+}

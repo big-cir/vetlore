@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "flow",
+    "blocked",
+    "notes"
+  ],
+  "properties": {
+    "flow": {
+      "type": "string",
+      "description": "full Maestro flow YAML"
+    },
+    "blocked": {
+      "type": "string",
+      "description": "empty, or why the rule cannot be checked on screen"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

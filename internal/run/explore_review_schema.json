@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verdict",
+    "flow",
+    "note"
+  ],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "overlay",
+        "rule",
+        "app"
+      ],
+      "description": "overlay: something unrelated covers the screen; rule: the rule's text does not match what the app renders; app: the screen really differs from the expectation"
+    },
+    "flow": {
+      "type": "string",
+      "description": "overlay only: a Maestro flow that closes it, using optional taps so it passes when nothing is there"
+    },
+    "note": {
+      "type": "string",
+      "description": "one or two sentences, in the language of the check"
+    }
+  }
+}
