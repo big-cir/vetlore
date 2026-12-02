@@ -1,0 +1,11 @@
+workspace/
+
+runs/
+
+*.local.properties
+.env
+.DS_Store
+
+.claude/docs/
+.claude/settings.local.json
+bin/
