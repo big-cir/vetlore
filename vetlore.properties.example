@@ -1,0 +1,150 @@
+# vetlore configuration.
+#
+# Copy this file to workspace/vetlore.properties and fill it in. The
+# workspace/ folder is not tracked by git: keep everything specific to your
+# service there (this file, scripts, notes, PRDs, plans).
+#
+# Format: key = value. Lines starting with # are comments.
+# Relative paths are relative to the folder of this file. "~/" is your home.
+# Values that are lists are comma-separated.
+
+# ---------------------------------------------------------------------------
+# AI
+# ---------------------------------------------------------------------------
+
+# Which local AI CLI to call: claude-code (the `claude` command) or codex.
+ai.engine = claude-code
+
+# Optional. Free-text notes for the AI, in a Markdown file. When the AI is
+# blocked (for example it cannot find how a test account gets into the app,
+# or how to create some data), write the answer here. Every AI step reads it.
+ai.notes = ai-notes.md
+
+# ---------------------------------------------------------------------------
+# Server
+# ---------------------------------------------------------------------------
+
+# local: copy the server code, start a database and the server on this
+#        computer. Needed to test a server branch (--server-ref).
+# dev:   use an already deployed server. Nothing is started.
+server.mode = local
+
+# Server code: a local folder or a git URL. The tool never changes it; every
+# run works on a fresh copy with its git remote removed.
+# With server.mode=dev it is optional and only read by the AI.
+server.path = ~/code/my-server
+
+# Untracked files the copy needs (secrets, local config), copied from
+# server.path. Local folders only.
+server.copy =
+
+# Command that starts the server, run inside the copy.
+server.run = ./gradlew bootRun
+
+# Optional. Environment variables for the server, one KEY=VALUE per line.
+server.env = server.env
+
+# Where the server listens, and a URL that answers once it is up.
+server.url = http://localhost:8080
+server.health = http://localhost:8080/health
+
+# Seconds to wait for server.health.
+server.start_timeout = 300
+
+# Optional. Commands that start and stop the database (for example Docker
+# containers), run in this folder.
+server.db.start =
+server.db.stop =
+
+# server.mode=dev only: the deployed server, and an optional health URL.
+server.dev.url = https://dev-api.example.com
+server.dev.health =
+
+# ---------------------------------------------------------------------------
+# App
+# ---------------------------------------------------------------------------
+
+# android or ios (iOS Simulator).
+app.platform = android
+
+# Tag in the notice log line the QA build writes before every on-screen
+# notice (toast, snackbar, alert). Rules count these lines.
+app.log_tag = VETLORE
+
+# --- Android ---
+
+# App code: a local folder or a git URL, copied for every run like the server.
+app.android.path = ~/code/my-app
+# Subfolder of the repository that holds the Android project, if any.
+app.android.dir =
+# Untracked files the copy needs (for example local.properties).
+app.android.copy =
+# Build command, run in app.android.dir of the copy.
+# $VETLORE_WORKSPACE is this folder.
+app.android.build = ./gradlew assembleDebug
+# The built file to install, relative to app.android.dir.
+app.android.artifact = app/build/outputs/apk/debug/app-debug.apk
+# Package name of the built app.
+app.android.package = com.example.app
+# Permissions granted before every check.
+app.android.permissions = android.permission.POST_NOTIFICATIONS
+# QA changes for the app copy (server address, proxy, notice log):
+#   qa_patch: the patch `vetlore appqa` writes (recommended), or
+#   prepare:  your own script, run in app.android.dir of the copy.
+app.android.qa_patch = app-qa/android/qa.patch
+app.android.prepare =
+
+# --- iOS Simulator --- (same keys as Android)
+
+app.ios.path = ~/code/my-app
+app.ios.dir =
+app.ios.copy =
+app.ios.build = xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build/vetlore CODE_SIGNING_ALLOWED=NO -quiet
+app.ios.artifact = build/vetlore/Build/Products/Debug-iphonesimulator/App.app
+app.ios.bundle_id = com.example.app
+app.ios.permissions =
+app.ios.qa_patch = app-qa/ios/qa.patch
+app.ios.prepare =
+
+# ---------------------------------------------------------------------------
+# Device
+# ---------------------------------------------------------------------------
+
+# Android: adb serial. iOS: simulator name or UDID. Empty: the only connected
+# device, or the booted simulator.
+device.serial =
+
+# Send the rest of the device's traffic through the tool's forward proxy so
+# hosts outside allow.hosts are blocked and recorded. Android only; on the
+# iOS Simulator the QA build routes the app's traffic instead.
+device.block_others = true
+
+# Optional. A command that makes the app send at least one request after
+# launch. Before the first check the tool confirms the request reaches it.
+# ${run} is a unique id.
+device.precheck =
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+
+# Ports on this computer. The app's server address points to proxy.app_port;
+# everything else goes through proxy.fwd_port.
+proxy.app_port = 18080
+proxy.fwd_port = 18888
+
+# Hosts the app may reach through the forward proxy. Everything else is
+# blocked. The app's own server goes through proxy.app_port and needs no
+# entry here.
+allow.hosts = localhost, 127.0.0.1
+
+# ---------------------------------------------------------------------------
+# Tools and folders
+# ---------------------------------------------------------------------------
+
+# Maestro CLI (https://maestro.dev).
+tools.maestro = ~/.maestro/bin/maestro
+
+# Where `vetlore plan` writes plans and `vetlore run` writes runs.
+plans.dir = plans
+runs.dir = ../runs
