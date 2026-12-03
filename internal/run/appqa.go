@@ -131,7 +131,7 @@ func MakeAppQA(ctx context.Context, o AppQAOptions) (*AppQAResult, error) {
 	other := "The tool routes the rest of the device's traffic through its proxy itself. Nothing to do."
 	restore, err := dev.BlockOthers(ctx, fwdPort)
 	switch {
-	case errors.Is(err, errNoDeviceBlock):
+	case errors.Is(err, ErrNoDeviceBlock):
 		other = fmt.Sprintf("This device shares the computer's network and the tool cannot route it. "+
 			"Make every HTTP client the app creates (including image loaders and SDK clients you can configure) "+
 			"use the HTTP and HTTPS proxy 127.0.0.1:%d. The proxy records and blocks hosts other than the server.", fwdPort)

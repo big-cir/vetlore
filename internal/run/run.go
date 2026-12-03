@@ -300,7 +300,7 @@ func setup(ctx context.Context, cfg *config.Config, appRef, serverRef, runID, di
 	if cfg.Bool("device.block_others") {
 		restore, err := r.dev.BlockOthers(ctx, fwdPort)
 		switch {
-		case errors.Is(err, errNoDeviceBlock):
+		case errors.Is(err, ErrNoDeviceBlock):
 			blocking = ", other hosts: app build must route through proxy.fwd_port"
 		case err != nil:
 			return r, err

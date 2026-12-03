@@ -16,10 +16,10 @@ import (
 	"vetlore/internal/check"
 )
 
-// errNoDeviceBlock means the platform cannot route the whole device through
+// ErrNoDeviceBlock means the platform cannot route the whole device through
 // the forward proxy. The app's own traffic must then be routed by the QA
 // build (and the precheck confirms it).
-var errNoDeviceBlock = errors.New("this platform cannot block other hosts at device level")
+var ErrNoDeviceBlock = errors.New("this platform cannot block other hosts at device level")
 
 // iosSim drives one iOS Simulator through xcrun simctl. The simulator shares
 // the host's network, so localhost on the simulator is this host.
@@ -89,7 +89,7 @@ func (s *iosSim) Install(ctx context.Context, app string) error {
 // Connect is a no-op: the simulator already reaches the host's localhost.
 func (s *iosSim) Connect(context.Context, int) (func(), error) { return func() {}, nil }
 
-func (s *iosSim) BlockOthers(context.Context, int) (func(), error) { return nil, errNoDeviceBlock }
+func (s *iosSim) BlockOthers(context.Context, int) (func(), error) { return nil, ErrNoDeviceBlock }
 
 func (s *iosSim) Launch(ctx context.Context) error {
 	_, err := s.simctl(ctx, fmt.Sprintf("launch %s %s", s.udid, s.bundle))
@@ -198,3 +198,42 @@ func (s *iosSim) Screenshot(ctx context.Context, path string) error {
 	_, err := s.simctl(ctx, fmt.Sprintf("io %s screenshot %q", s.udid, path))
 	return err
 }
+
+// toBackground opens the Settings app, which moves the app under test to
+// the background.
+func (s *iosSim) toBackground(ctx context.Context) error {
+	_, err := s.simctl(ctx, fmt.Sprintf("launch %s com.apple.Preferences", s.udid))
+	return err
+}
+
+func (s *iosSim) Background(ctx context.Context, d time.Duration) error {
+	if err := s.toBackground(ctx); err != nil {
+		return err
+	}
+	if err := sleep(ctx, d); err != nil {
+		return err
+	}
+	return s.Launch(ctx)
+}
+
+func (s *iosSim) KillRestore(ctx context.Context) error {
+	if err := s.toBackground(ctx); err != nil {
+		return err
+	}
+	if err := sleep(ctx, time.Second); err != nil {
+		return err
+	}
+	if _, err := s.simctl(ctx, fmt.Sprintf("terminate %s %s", s.udid, s.bundle)); err != nil {
+		return err
+	}
+	return s.Launch(ctx)
+}
+
+// Revoke takes a simctl privacy service name, e.g. photos or location.
+func (s *iosSim) Revoke(ctx context.Context, service string) error {
+	_, err := s.simctl(ctx, fmt.Sprintf("privacy %s revoke %s %s", s.udid, service, s.bundle))
+	return err
+}
+
+// Rotate is not available: simctl has no orientation command.
+func (s *iosSim) Rotate(context.Context, string) error { return ErrUnsupported }
