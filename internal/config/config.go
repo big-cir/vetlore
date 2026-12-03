@@ -16,6 +16,7 @@ import (
 
 type Config struct {
 	Dir    string // directory of the properties file
+	File   string // the properties file (absolute path)
 	values map[string]string
 }
 
@@ -29,7 +30,7 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Config{Dir: filepath.Dir(abs), values: map[string]string{}}
+	c := &Config{Dir: filepath.Dir(abs), File: abs, values: map[string]string{}}
 	sc := bufio.NewScanner(f)
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimSpace(sc.Text())
