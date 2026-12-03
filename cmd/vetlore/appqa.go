@@ -15,7 +15,7 @@ import (
 
 func appQACmd(args []string) {
 	fs := flag.NewFlagSet("appqa", flag.ExitOnError)
-	cfgPath := fs.String("config", "workspace/vetlore.properties", "properties file")
+	cfgPath := fs.String("config", defaultConfig(), "properties file")
 	engine := fs.String("engine", "", "claude-code or codex (default: ai.engine in the config)")
 	ref := fs.String("app-ref", "", "app branch or commit")
 	sref := fs.String("server-ref", "", "server branch or commit")

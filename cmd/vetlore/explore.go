@@ -15,7 +15,7 @@ func exploreCmd(args []string) {
 	fs := flag.NewFlagSet("explore", flag.ExitOnError)
 	var o run.ExploreOptions
 	fs.StringVar(&o.PlanDir, "plan", "", "plan folder made by `vetlore plan` (after `vetlore prep`)")
-	fs.StringVar(&o.ConfigPath, "config", "workspace/vetlore.properties", "properties file")
+	fs.StringVar(&o.ConfigPath, "config", defaultConfig(), "properties file")
 	only := fs.String("check", "", "comma-separated item ids to explore (default: all)")
 	fs.StringVar(&o.ServerRef, "server-ref", "", "server branch or commit (local server only)")
 	fs.StringVar(&o.ServerMode, "server-mode", "", "local or dev (default: server.mode in the config, else local)")

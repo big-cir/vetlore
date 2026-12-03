@@ -16,7 +16,7 @@ import (
 func prepCmd(args []string) {
 	fs := flag.NewFlagSet("prep", flag.ExitOnError)
 	planDir := fs.String("plan", "", "plan folder made by `vetlore plan`")
-	cfgPath := fs.String("config", "workspace/vetlore.properties", "properties file")
+	cfgPath := fs.String("config", defaultConfig(), "properties file")
 	engine := fs.String("engine", "", "claude-code or codex (default: ai.engine in the config)")
 	ref := fs.String("server-ref", "", "server branch or commit")
 	rounds := fs.Int("fix-rounds", 2, "how many times failing scripts go back to the AI")

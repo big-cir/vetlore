@@ -15,7 +15,7 @@ import (
 func planCmd(args []string) {
 	fs := flag.NewFlagSet("plan", flag.ExitOnError)
 	prd := fs.String("prd", "", "PRD file (see docs/PRD-FORMAT.md)")
-	cfgPath := fs.String("config", "workspace/vetlore.properties", "properties file (for ai.engine and code paths)")
+	cfgPath := fs.String("config", defaultConfig(), "properties file (for ai.engine and code paths)")
 	engine := fs.String("engine", "", "claude-code or codex (default: ai.engine in the config)")
 	out := fs.String("out", "", "parent folder for plans (default: plans.dir in the config, or workspace/plans)")
 	validateOnly := fs.Bool("validate-only", false, "only check the PRD format (no AI call)")
