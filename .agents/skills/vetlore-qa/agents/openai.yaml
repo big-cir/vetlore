@@ -1,0 +1,4 @@
+interface:
+  display_name: "vetlore QA"
+  short_description: "QA one app change on a device with vetlore"
+  default_prompt: "QA this change with vetlore: PRD workspace/prd/<name>.md, app branch <branch>, compare with main."
