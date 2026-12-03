@@ -88,9 +88,22 @@ func pickDevice(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("several devices connected (%v); set device.serial", serials)
 }
 
+// Launch starts the app (or brings it back) and waits up to 5s until it is
+// on screen, so that the next tap does not land on another app.
 func (d *android) Launch(ctx context.Context) error {
-	_, err := d.adb(ctx, fmt.Sprintf("shell monkey -p %s -c android.intent.category.LAUNCHER 1", d.pkg))
-	return err
+	if _, err := d.adb(ctx, fmt.Sprintf("shell monkey -p %s -c android.intent.category.LAUNCHER 1", d.pkg)); err != nil {
+		return err
+	}
+	for i := 0; i < 25; i++ {
+		out, _ := d.adb(ctx, "shell dumpsys activity activities | grep -m1 topResumedActivity")
+		if strings.Contains(out, d.pkg+"/") {
+			return nil
+		}
+		if err := sleep(ctx, 200*time.Millisecond); err != nil {
+			return err
+		}
+	}
+	return nil // some screens (e.g. a permission dialog) cover the app; not an error
 }
 
 func (d *android) Stop(ctx context.Context) error {
@@ -212,4 +225,75 @@ func (d *android) Hints(tag string) Hints {
 func (d *android) Screenshot(ctx context.Context, path string) error {
 	_, err := sh(ctx, "", nil, fmt.Sprintf("adb -s %s exec-out screencap -p > %q", d.serial, path))
 	return err
+}
+
+func (d *android) home(ctx context.Context) error {
+	_, err := d.adb(ctx, "shell input keyevent KEYCODE_HOME")
+	return err
+}
+
+func (d *android) Background(ctx context.Context, dur time.Duration) error {
+	if err := d.home(ctx); err != nil {
+		return err
+	}
+	if err := sleep(ctx, dur); err != nil {
+		return err
+	}
+	return d.Launch(ctx) // the launcher intent brings the existing task back
+}
+
+func (d *android) KillRestore(ctx context.Context) error {
+	if err := d.home(ctx); err != nil {
+		return err
+	}
+	// am kill ends only a background process and keeps the task and its
+	// saved state, unlike force-stop. Recent Android versions take a few
+	// seconds to treat a just-hidden app as background, so keep trying.
+	deadline := time.Now().Add(10 * time.Second)
+	pid := ""
+	for time.Now().Before(deadline) {
+		if err := sleep(ctx, 500*time.Millisecond); err != nil {
+			return err
+		}
+		d.adb(ctx, "shell am kill "+d.pkg)
+		out, _ := d.adb(ctx, "shell pidof "+d.pkg)
+		if pid = strings.TrimSpace(out); pid == "" {
+			return d.Launch(ctx)
+		}
+	}
+	// Bring the app back anyway, so that the next taps do not land on the
+	// home screen.
+	d.Launch(ctx)
+	return fmt.Errorf("the system kept the app process running for 10s (pid %s); the app was brought back without a restart", pid)
+}
+
+func (d *android) Revoke(ctx context.Context, permission string) error {
+	_, err := d.adb(ctx, fmt.Sprintf("shell pm revoke %s %s", d.pkg, permission))
+	return err
+}
+
+func (d *android) Rotate(ctx context.Context, orientation string) error {
+	rot := map[string]string{"portrait": "0", "landscape": "1"}[orientation]
+	if rot == "" && orientation != "auto" {
+		return fmt.Errorf("orientation must be portrait, landscape or auto (got %q)", orientation)
+	}
+	// The window manager command turns the screen on every device that has
+	// it; some (e.g. Samsung) ignore the settings values below.
+	wm := "shell cmd window user-rotation free"
+	if rot != "" {
+		wm = "shell cmd window user-rotation lock " + rot
+	}
+	if _, err := d.adb(ctx, wm); err == nil {
+		return nil
+	}
+	cmds := []string{"shell settings put system accelerometer_rotation 1"}
+	if rot != "" {
+		cmds = []string{"shell settings put system accelerometer_rotation 0", "shell settings put system user_rotation " + rot}
+	}
+	for _, c := range cmds {
+		if _, err := d.adb(ctx, c); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -1,9 +1,10 @@
 ---
 name: prd-writer
-description: Turns notes, a pasted spec, a file, a web page or a Notion link into a PRD in the vetlore format (docs/PRD-FORMAT.md) and saves it under workspace/prd/. Use when someone wants to run vetlore on a change that is not yet written as a vetlore PRD.
+description: Turns notes, a pasted spec, a file, a web page or a Notion link into a PRD in the vetlore format (docs/PRD-FORMAT.md) and saves it under workspace/prd/. Use when someone wants to QA a change with vetlore and it is not yet written as a vetlore PRD.
 ---
 
-You convert a change description into a PRD that `vetlore plan` can read.
+
+You convert a change description into a PRD that vetlore can use.
 The format is defined in `docs/PRD-FORMAT.md`. Read it
 first, every time.
 
@@ -55,5 +56,5 @@ Reply briefly, in the person's language:
 1. the saved path,
 2. the requirements (R1, R2, ...) in one line each,
 3. gaps or vague points you kept as written, as questions,
-4. the next command:
-   `vetlore plan --prd workspace/prd/<name>.md`
+4. the next step: `vetlore start --app-ref <branch>`, then the vetlore-qa
+   skill with this PRD.

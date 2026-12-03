@@ -132,6 +132,8 @@ device.precheck =
 # everything else goes through proxy.fwd_port.
 proxy.app_port = 18080
 proxy.fwd_port = 18888
+# Control port of `vetlore proxy`, used by inject and requests (127.0.0.1 only).
+proxy.control_port = 18889
 
 # Hosts the app may reach through the forward proxy. Everything else is
 # blocked. The app's own server goes through proxy.app_port and needs no

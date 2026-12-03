@@ -11,7 +11,7 @@ import (
 
 func serveCmd(args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	cfgPath := fs.String("config", "workspace/vetlore.properties", "properties file (for plans.dir and runs.dir)")
+	cfgPath := fs.String("config", defaultConfig(), "properties file (for plans.dir and runs.dir)")
 	port := fs.Int("port", 8765, "port on 127.0.0.1")
 	fs.Parse(args)
 	cfg, err := config.Load(*cfgPath)

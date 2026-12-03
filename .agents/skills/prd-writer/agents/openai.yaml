@@ -1,0 +1,4 @@
+interface:
+  display_name: "vetlore PRD writer"
+  short_description: "Turn a spec or notes into a vetlore PRD"
+  default_prompt: "Write a vetlore PRD from this: <paste, file, or link>"

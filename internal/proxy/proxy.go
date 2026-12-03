@@ -6,19 +6,27 @@
 //   - Fwd: a forward proxy for the rest of the device. CONNECT and absolute-URL
 //     requests pass only for hosts in Allow; everything else is refused and
 //     recorded as blocked. TLS is never decrypted.
+//
+// Faults (see Fault) make the app proxy fail, delay or change answers on
+// purpose. An optional control listener lets other commands add faults and
+// read the request log while the proxy runs.
 package proxy
 
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -32,7 +40,8 @@ type Entry struct {
 	Status   int       `json:"status"`
 	Blocked  bool      `json:"blocked,omitempty"`
 	Millis   int64     `json:"ms"`
-	Body     string    `json:"body,omitempty"` // request body to the app's server (first 8 KB)
+	Body     string    `json:"body,omitempty"`     // request body to the app's server (first 8 KB)
+	Injected string    `json:"injected,omitempty"` // what a fault did to this request
 }
 
 const maxBody = 8 << 10
@@ -43,12 +52,20 @@ type Proxy struct {
 	Upstream *url.URL
 	Allow    []string
 	LogPath  string
+	// ControlAddr, when set, serves the control API (see ControlHandler).
+	ControlAddr string
+	// OnShutdown, when set, is called by POST /shutdown on the control API.
+	OnShutdown func()
 
-	mu      sync.Mutex
-	entries []Entry
-	logFile *os.File
-	enc     *json.Encoder
-	servers []*http.Server
+	mu        sync.Mutex
+	entries   []Entry
+	faults    []Fault
+	nextFault int
+	readMark  int       // entries before this index were already returned by /requests
+	lastLook  time.Time // when /requests was last called
+	logFile   *os.File
+	enc       *json.Encoder
+	servers   []*http.Server
 }
 
 func (p *Proxy) Start() error {
@@ -62,7 +79,11 @@ func (p *Proxy) Start() error {
 	for _, h := range p.Allow {
 		allow[h] = true
 	}
-	for addr, h := range map[string]http.Handler{p.AppAddr: p.appHandler(), p.FwdAddr: p.fwdHandler(allow)} {
+	handlers := map[string]http.Handler{p.AppAddr: p.appHandler(), p.FwdAddr: p.fwdHandler(allow)}
+	if p.ControlAddr != "" {
+		handlers[p.ControlAddr] = p.ControlHandler()
+	}
+	for addr, h := range handlers {
 		ln, err := net.Listen("tcp", addr)
 		if err != nil {
 			p.Close()
@@ -105,12 +126,26 @@ type statusWriter struct {
 
 func (w *statusWriter) WriteHeader(c int) { w.status = c; w.ResponseWriter.WriteHeader(c) }
 
+type faultKey struct{}
+
 func (p *Proxy) appHandler() http.Handler {
 	rp := httputil.NewSingleHostReverseProxy(p.Upstream)
 	direct := rp.Director
 	rp.Director = func(r *http.Request) {
 		direct(r)
 		r.Host = p.Upstream.Host // a deployed server routes by its own host name
+	}
+	rp.ModifyResponse = func(resp *http.Response) error {
+		f, _ := resp.Request.Context().Value(faultKey{}).(*Fault)
+		if f == nil || f.Body == nil {
+			return nil
+		}
+		resp.Body.Close()
+		resp.Body = io.NopCloser(strings.NewReader(*f.Body))
+		resp.ContentLength = int64(len(*f.Body))
+		resp.Header.Set("Content-Length", strconv.Itoa(len(*f.Body)))
+		resp.Header.Del("Content-Encoding")
+		return nil
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -125,10 +160,47 @@ func (p *Proxy) appHandler() http.Handler {
 				body = body[:maxBody]
 			}
 		}
+		e := Entry{Time: start, Listener: "app", Method: r.Method, Path: r.URL.RequestURI(), Body: string(body)}
+		defer func() { e.Millis = time.Since(start).Milliseconds(); p.record(e) }()
+
+		f := p.takeFault(r.Method, r.URL.Path)
+		if f != nil {
+			e.Injected = fmt.Sprintf("#%d %s", f.ID, f.Effect())
+			if f.DelayMs > 0 {
+				select {
+				case <-time.After(time.Duration(f.DelayMs) * time.Millisecond):
+				case <-r.Context().Done():
+					e.Status = 0
+					return
+				}
+			}
+			switch {
+			case f.Reset:
+				if hj, ok := w.(http.Hijacker); ok {
+					if conn, _, err := hj.Hijack(); err == nil {
+						conn.Close()
+					}
+				}
+				e.Status = 0
+				return
+			case f.Status != 0:
+				out := ""
+				if f.Body != nil {
+					out = *f.Body
+				}
+				if t := strings.TrimSpace(out); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+					w.Header().Set("Content-Type", "application/json")
+				}
+				w.WriteHeader(f.Status)
+				io.WriteString(w, out)
+				e.Status = f.Status
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), faultKey{}, f))
+		}
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		rp.ServeHTTP(sw, r)
-		p.record(Entry{Time: start, Listener: "app", Method: r.Method, Path: r.URL.RequestURI(),
-			Status: sw.status, Millis: time.Since(start).Milliseconds(), Body: string(body)})
+		e.Status = sw.status
 	})
 }
 

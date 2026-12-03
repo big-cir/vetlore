@@ -1,0 +1,109 @@
+---
+name: vetlore-qa
+description: QA one app change on a real device or simulator with vetlore. Checks what the change adds and the existing behaviour it touches, with recorded requests, fault injection and app lifecycle commands, compares with the base branch, and writes a report. Use when someone asks to QA a change, a PR or a PRD with vetlore.
+---
+
+# QA one change with vetlore
+
+You do the QA yourself: read the change, drive the app, judge what you see.
+`vetlore` gives you the environment and the instruments. It does not judge.
+
+## Inputs
+
+- A PRD (usually `workspace/prd/<name>.md`) or a description of the change.
+- The app branch with the change, and the base to compare with (default
+  `main`). If the person did not say, take them from the PRD or ask once.
+
+## 1. Environment
+
+Run `vetlore status`.
+
+- Not running: run `vetlore start --app-ref <branch>` (add
+  `--server-ref <branch>` if the server changed too). It checks everything
+  first. If it prints `✗` lines, show them to the person with their `fix:`
+  lines and stop: those need a person (a cable, a setting, Docker).
+- Running with another app ref: `vetlore app <branch>`.
+
+`vetlore status` shows the app code copy, the server code, the request log
+and the project notes file. Read code there, not in the person's working
+tree.
+
+## 2. Decide what to check
+
+QA of a change covers two things, and nothing else:
+
+- **new**: the behaviour the change adds or changes.
+- **affected**: existing behaviour that the changed code also runs through
+  and that could break.
+
+Read the PRD, then `git diff <base>...<branch>` in the app code copy (and
+the server code if it changed). Find who else calls the changed code. Write
+a short list before touching the device: id, scope (new/affected), what you
+will do, what you expect. A small change needs a handful of items. Include
+the failure cases the code handles (errors, retries, slow answers, app sent
+to background, process restarted) only where the change touches them.
+
+## 3. Check each item
+
+Read the project notes file first (`notes:` in `vetlore status`). It says
+how to log in and other facts earlier QA sessions found, and may name a
+helper script: source it and use its functions instead of finding screen
+positions and commands again.
+
+Drive the app with the platform's own tools: `adb shell input`, `adb shell
+uiautomator dump` (Android), `xcrun simctl` (iOS Simulator), or Maestro
+flows if Maestro is installed.
+
+Instruments:
+
+```sh
+vetlore requests                       # requests since you last looked (also marks "now")
+# ... do the action ...
+vetlore requests --wait --method PUT --path '/api/items/*'
+                                       # new since the last look; waits up to 10s, then 1s more for duplicates
+vetlore requests --since all --full    # everything, whole bodies
+vetlore inject add --method PUT --path '/api/items/*' --status 500 --times 1
+vetlore inject add --path '/api/items' --delay 5s
+vetlore inject add --reset             # every request fails (offline)
+vetlore inject clear
+vetlore device background 5s | restart | kill-restore | revoke <perm> | grant <perm> | rotate landscape
+vetlore app <ref>                      # install another build (data kept)
+```
+
+Rules that save time and avoid wrong verdicts:
+
+- Look once (`vetlore requests`), act, then `vetlore requests --wait`. Do
+  not use `sleep` to wait for requests; use it only for screen animations,
+  and keep it short (1-2s).
+- `vetlore inject clear` after every item that used faults.
+- Count requests, not just their presence: a duplicate request is a finding.
+- When something fails, repeat it once before calling it a failure, and say
+  how many times it happened ("5 of 5").
+- If you do the same multi-step action twice, put it in a small shell
+  function and reuse it (in the helper script if the notes name one).
+- Do not change the app or server code, and never push.
+
+## 4. Compare with the base
+
+For the items that show the change (and any failure you found), install the
+base build with `vetlore app <base>`, repeat them, then go back with
+`vetlore app <branch>`. A requirement that already holds on the base is not
+evidence that the change works; a failure that also happens on the base is
+an existing problem, not one this change added.
+
+## 5. Report
+
+In the language of the PRD:
+
+1. A table: item, scope, what you did, expected, on the branch, on the base,
+   verdict (PASS / FAIL / NOT TESTED), evidence (request lines with times,
+   screenshot paths).
+2. Problems found, each with how to reproduce it and the evidence. Say
+   whether the change caused it or it exists on the base too.
+3. What you could not check and why, and what would make it checkable.
+4. Notes worth keeping for next time: facts you had to discover (login
+   steps, screen positions, how to create test data) and helper functions
+   you wrote. Offer to add them to the project notes file and its helper
+   script; do not edit either without asking.
+
+Leave the environment running and tell the person `vetlore stop` stops it.

@@ -14,11 +14,20 @@ import (
 )
 
 const usage = `usage:
+  vetlore start [--app-ref REF] [--server-ref REF] [--server-mode local|dev] [--keep-source]
+  vetlore stop
+  vetlore status
+  vetlore app <ref>                          install another QA build (e.g. main) into the running environment
   vetlore plan --prd <prd.md> [--config <properties>] [--engine claude-code|codex] [--out DIR] [--app-ref REF [--app-base main]] [--server-ref REF [--server-base main]] [--validate-only]
   vetlore prep --plan <plan dir> [--config <properties>] [--server-ref REF] [--server-mode local|dev] [--engine claude-code|codex] [--fix-rounds N] [--keep-source]
   vetlore appqa [--config <properties>] [--app-ref REF] [--server-ref REF] [--server-mode local|dev] [--engine claude-code|codex] [--fix-rounds N] [--keep-source]
   vetlore explore --plan <plan dir> [--check S1,S2] [--config <properties>] [--server-ref REF] [--server-mode local|dev] [--app-ref REF] [--engine claude-code|codex] [--attempts N] [--keep-source]
   vetlore serve [--config <properties>] [--port 8765]
+  vetlore proxy [--config <properties>] [--upstream URL] [--out DIR] [--no-device] [--foreground]
+  vetlore proxy stop
+  vetlore inject add|list|remove|clear ...   (vetlore inject for details)
+  vetlore requests [--method M] [--path P] [--body TEXT] [--since 30s|all] [--wait [--count N] [--timeout 10s]] [--all] [--full] [--json]
+  vetlore device background|restart|kill-restore|revoke|grant|rotate ...   (vetlore device for details)
   vetlore run --config <properties> (--check <a.yaml,b.yaml> | --plan <plan dir>) [--server-ref REF] [--server-mode local|dev] [--app-ref REF] [--repeat N] [--label NAME] [--keep-source] [--no-explain]
 `
 
@@ -43,6 +52,30 @@ func main() {
 	case "prep":
 		prepCmd(os.Args[2:])
 		return
+	case "proxy":
+		proxyCmd(os.Args[2:])
+		return
+	case "start":
+		startCmd(os.Args[2:])
+		return
+	case "stop":
+		stopCmd(os.Args[2:])
+		return
+	case "status":
+		statusCmd(os.Args[2:])
+		return
+	case "app":
+		appCmd(os.Args[2:])
+		return
+	case "inject":
+		injectCmd(os.Args[2:])
+		return
+	case "requests":
+		requestsCmd(os.Args[2:])
+		return
+	case "device":
+		deviceCmd(os.Args[2:])
+		return
 	case "run":
 	default:
 		fmt.Fprint(os.Stderr, usage)
@@ -50,7 +83,7 @@ func main() {
 	}
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	var o run.Options
-	fs.StringVar(&o.ConfigPath, "config", "workspace/vetlore.properties", "properties file")
+	fs.StringVar(&o.ConfigPath, "config", defaultConfig(), "properties file")
 	checkList := fs.String("check", "", "checklist item(s) (YAML), comma-separated")
 	planDir := fs.String("plan", "", "run every item in <plan>/checks/ with one build")
 	fs.StringVar(&o.ServerRef, "server-ref", "", "server branch or commit (local server only)")

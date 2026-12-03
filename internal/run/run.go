@@ -199,63 +199,13 @@ func Run(opts Options) ([]*Summary, error) {
 // device. Cleanups are appended in order; the caller runs them in reverse.
 func setup(ctx context.Context, cfg *config.Config, appRef, serverRef, runID, dir, srcDir string, cleanups *[]func()) (*runner, error) {
 	r := &runner{cfg: cfg}
-	var err error
-	// 1. app copy (the server copy is made in step 3)
 	platform := orDefault(cfg.Get("app.platform"), "android")
-	key := func(k string) string { return "app." + platform + "." + k }
-	r.appID = orDefault(cfg.Get(key("bundle_id")), cfg.Get(key("package")))
-	appSrc, err := cfg.Require(key("path"))
+	app, err := buildApp(ctx, cfg, appRef, dir, srcDir)
 	if err != nil {
 		return r, err
 	}
-	appRepo := filepath.Join(srcDir, "app")
-	if r.appCommit, err = prepareSource(ctx, cfg.Resolve(appSrc), appRef, appRepo, cfg.List(key("copy"))); err != nil {
-		return r, err
-	}
-	fmt.Printf("✓ app copy: %s", r.appCommit)
-
-	// 2. QA changes to the app copy, then build
-	// Commands can refer to the workspace as $VETLORE_WORKSPACE.
-	wsEnv := []string{"VETLORE_WORKSPACE=" + cfg.Dir}
-	appDir := filepath.Join(appRepo, cfg.Get(key("dir")))
-	r.appRepo, r.appDir = appRepo, appDir
-	if p := cfg.Get(key("prepare")); p != "" {
-		if _, err := sh(ctx, appDir, wsEnv, cfg.Resolve(p)); err != nil {
-			return r, fmt.Errorf("app prepare: %w", err)
-		}
-	}
-	if p := cfg.Get(key("qa_patch")); p != "" {
-		if _, err := sh(ctx, appRepo, nil, "git apply --whitespace=nowarn "+fmt.Sprintf("%q", cfg.Resolve(p))); err != nil {
-			return r, fmt.Errorf("app qa_patch: %w", err)
-		}
-	}
-	diff, _ := sh(ctx, appRepo, nil, "git add -A && git diff --cached")
-	os.WriteFile(filepath.Join(dir, "app-qa.diff"), []byte(diff), 0o644)
-	fmt.Printf("✓ app QA changes: %d lines (app-qa.diff)\n", strings.Count(diff, "\n+")-strings.Count(diff, "\n+++"))
-	build, err := cfg.Require(key("build"))
-	if err != nil {
-		return r, err
-	}
-	artifact := filepath.Join(appDir, cfg.Get(key("artifact")))
-	// The same commit with the same QA changes and build command gives the
-	// same app, so a build is kept and reused across commands.
-	head, _ := sh(ctx, appRepo, nil, "git rev-parse HEAD")
-	sum := sha256.Sum256([]byte(head + "\x00" + diff + "\x00" + build))
-	cached := filepath.Join(cfg.Resolve(orDefault(cfg.Get("runs.dir"), "../runs")), ".build-cache",
-		platform+"-"+hex.EncodeToString(sum[:8]), filepath.Base(artifact))
-	if _, err := os.Stat(cached); err == nil {
-		fmt.Println("✓ app build reused (same commit and QA changes)")
-		artifact = cached
-	} else {
-		fmt.Println("… building app")
-		if err := shToFile(ctx, appDir, wsEnv, build, filepath.Join(dir, "app-build.log")); err != nil {
-			return r, fmt.Errorf("app build: %w", err)
-		}
-		os.MkdirAll(filepath.Dir(cached), 0o755)
-		if _, err := sh(ctx, "", nil, fmt.Sprintf("rm -rf %q && cp -R %q %q", cached, artifact, cached)); err == nil {
-			artifact = cached
-		}
-	}
+	r.appID, r.appCommit, r.appRepo, r.appDir = app.ID, app.Commit, app.Repo, app.Dir
+	artifact := app.Artifact
 
 	// 3. server copy, database and server
 	server, err := StartServer(ctx, cfg, serverRef, filepath.Join(srcDir, "server"), dir)
@@ -283,7 +233,7 @@ func setup(ctx context.Context, cfg *config.Config, appRef, serverRef, runID, di
 	if r.dev, err = newPlatform(ctx, cfg, platform); err != nil {
 		return r, err
 	}
-	r.perms = cfg.List(key("permissions"))
+	r.perms = cfg.List("app." + platform + ".permissions")
 	r.maestro = orDefault(cfg.Get("tools.maestro"), "maestro")
 	if strings.Contains(r.maestro, "/") {
 		r.maestro = cfg.Resolve(r.maestro)
@@ -300,7 +250,7 @@ func setup(ctx context.Context, cfg *config.Config, appRef, serverRef, runID, di
 	if cfg.Bool("device.block_others") {
 		restore, err := r.dev.BlockOthers(ctx, fwdPort)
 		switch {
-		case errors.Is(err, errNoDeviceBlock):
+		case errors.Is(err, ErrNoDeviceBlock):
 			blocking = ", other hosts: app build must route through proxy.fwd_port"
 		case err != nil:
 			return r, err
@@ -499,4 +449,74 @@ func screenTexts(csvText string) []string {
 		}
 	}
 	return out
+}
+
+// builtApp is a QA build of the app at one ref.
+type builtApp struct {
+	ID       string // package or bundle id
+	Commit   string // "<hash> <subject>"
+	Repo     string // the app repository copy
+	Dir      string // the app folder inside the copy, with QA changes
+	Artifact string // the build to install
+}
+
+// buildApp copies the app at ref into srcDir/app, applies the QA changes and
+// builds it. The same commit with the same QA changes and build command gives
+// the same app, so builds are kept in <runs.dir>/.build-cache and reused.
+// Logs go to dir.
+func buildApp(ctx context.Context, cfg *config.Config, ref, dir, srcDir string) (*builtApp, error) {
+	platform := orDefault(cfg.Get("app.platform"), "android")
+	key := func(k string) string { return "app." + platform + "." + k }
+	app := &builtApp{ID: orDefault(cfg.Get(key("bundle_id")), cfg.Get(key("package")))}
+	appSrc, err := cfg.Require(key("path"))
+	if err != nil {
+		return app, err
+	}
+	app.Repo = filepath.Join(srcDir, "app")
+	if app.Commit, err = prepareSource(ctx, cfg.Resolve(appSrc), ref, app.Repo, cfg.List(key("copy"))); err != nil {
+		return app, err
+	}
+	fmt.Printf("✓ app copy: %s", app.Commit)
+
+	// Commands can refer to the workspace as $VETLORE_WORKSPACE.
+	wsEnv := []string{"VETLORE_WORKSPACE=" + cfg.Dir}
+	app.Dir = filepath.Join(app.Repo, cfg.Get(key("dir")))
+	if p := cfg.Get(key("prepare")); p != "" {
+		if _, err := sh(ctx, app.Dir, wsEnv, cfg.Resolve(p)); err != nil {
+			return app, fmt.Errorf("app prepare: %w", err)
+		}
+	}
+	if p := cfg.Get(key("qa_patch")); p != "" {
+		if _, err := sh(ctx, app.Repo, nil, "git apply --whitespace=nowarn "+fmt.Sprintf("%q", cfg.Resolve(p))); err != nil {
+			return app, fmt.Errorf("app qa_patch: %w", err)
+		}
+	}
+	diff, _ := sh(ctx, app.Repo, nil, "git add -A && git diff --cached")
+	os.WriteFile(filepath.Join(dir, "app-qa.diff"), []byte(diff), 0o644)
+	fmt.Printf("✓ app QA changes: %d lines (app-qa.diff)\n", strings.Count(diff, "\n+")-strings.Count(diff, "\n+++"))
+	build, err := cfg.Require(key("build"))
+	if err != nil {
+		return app, err
+	}
+	app.Artifact = filepath.Join(app.Dir, cfg.Get(key("artifact")))
+	head, _ := sh(ctx, app.Repo, nil, "git rev-parse HEAD")
+	sum := sha256.Sum256([]byte(head + "\x00" + diff + "\x00" + build))
+	cached := filepath.Join(cfg.Resolve(orDefault(cfg.Get("runs.dir"), "../runs")), ".build-cache",
+		platform+"-"+hex.EncodeToString(sum[:8]), filepath.Base(app.Artifact))
+	if _, err := os.Stat(cached); err == nil {
+		fmt.Println("✓ app build reused (same commit and QA changes)")
+		app.Artifact = cached
+		return app, nil
+	}
+	fmt.Println("… building app")
+	logPath := filepath.Join(dir, "app-build.log")
+	if err := shToFile(ctx, app.Dir, wsEnv, build, logPath); err != nil {
+		return app, fmt.Errorf("app build: %w (see %s)", err, logPath)
+	}
+	os.MkdirAll(filepath.Dir(cached), 0o755)
+	if _, err := sh(ctx, "", nil, fmt.Sprintf("rm -rf %q && cp -R %q %q", cached, app.Artifact, cached)); err == nil {
+		app.Artifact = cached
+	}
+	fmt.Println("✓ app built")
+	return app, nil
 }

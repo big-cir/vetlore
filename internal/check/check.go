@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
+
+	"vetlore/internal/proxy"
 )
 
 // Check is one checklist item. Given/Do/Expect/Basis are the four
@@ -75,18 +77,7 @@ type RequestRule struct {
 }
 
 // MatchPath reports whether a request path (without query) matches pattern.
-func MatchPath(pattern, path string) bool {
-	ps, xs := strings.Split(pattern, "/"), strings.Split(path, "/")
-	if len(ps) != len(xs) {
-		return false
-	}
-	for i := range ps {
-		if ps[i] != "*" && ps[i] != xs[i] {
-			return false
-		}
-	}
-	return true
-}
+func MatchPath(pattern, path string) bool { return proxy.MatchPath(pattern, path) }
 
 func Load(path string) (*Check, error) {
 	b, err := os.ReadFile(path)

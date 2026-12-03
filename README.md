@@ -1,18 +1,20 @@
 # vetlore
 
-vetlore turns a PRD into QA checks, runs them on a real mobile app against
-your server, and judges them mechanically, so a person can trust the result.
-
-AI does the writing: the checklist, the scripts that prepare data, the QA
-build changes, and the screen paths. The tool runs everything for real,
-records every request the app sends, and decides pass or fail by counting
-requests, notice log lines and screen assertions. The AI never decides a
-verdict. Once a check is written, it runs again without any AI.
+vetlore lets an AI session (Claude Code or Codex) do QA of an app change on
+a real device or simulator, against your real server, and gives it the
+instruments a person would want: every request the app sends is recorded,
+the server can be made to fail or slow down on purpose, and the app can be
+sent to the background, restarted or have permissions taken away.
 
 ```
-PRD ─▶ plan ─▶ review ─▶ prep ─▶ explore ─▶ run ─▶ decide
-(you)  (AI)    (you)     (AI)    (AI)       (no AI) (you)
+vetlore start ─▶ /vetlore-qa <prd> ─▶ report ─▶ vetlore stop
+(you)            (AI drives the app,   (you)     (you)
+                  vetlore records)
 ```
+
+The AI decides what to check and judges it; vetlore does not. vetlore
+starts the environment in one command and says exactly what is missing when
+it cannot.
 
 ## How it is used
 
@@ -26,6 +28,7 @@ is kept.
 
    ```sh
    go build -o bin/vetlore ./cmd/vetlore
+   export PATH="$PWD/bin:$PATH"      # the AI session calls `vetlore`; or: go install ./cmd/vetlore
    mkdir -p workspace
    cp vetlore.properties.example workspace/vetlore.properties
    ```
@@ -49,6 +52,44 @@ is kept.
 Repeat step 3 only when the app changes in a way that breaks the patch.
 
 ### For every change (pull request)
+
+1. **(you)** Write the PRD in the format of
+   [docs/PRD-FORMAT.md](docs/PRD-FORMAT.md), or ask the `prd-writer` agent
+   (Claude Code) or skill (Codex) to write it from notes, a file, a web page
+   or a Notion link. It is saved under `workspace/prd/`.
+2. Start the environment:
+
+   ```sh
+   vetlore start --app-ref feat/my-change     # add --server-ref if the server changed
+   ```
+
+   It checks the config, tools, code, branches, device and ports first and
+   lists every problem with a fix. Then it builds the QA app (reused when the
+   commit did not change), starts the database and server, the proxy and
+   the device, and returns when everything is ready.
+3. Ask the AI session to QA it:
+   - Claude Code: `/vetlore-qa workspace/prd/my-change.md`
+   - Codex: `$vetlore-qa workspace/prd/my-change.md`
+
+   The skill (`.claude/skills/vetlore-qa`, `.agents/skills/vetlore-qa`)
+   tells the AI what QA covers (what the change adds and the existing
+   behaviour it touches), how to use the commands below, to compare with
+   the base branch (`vetlore app main`), and how to report. Codex needs
+   permission to run `adb`/`xcrun` and to reach localhost; run it with a
+   sandbox that allows that.
+4. **(you)** Read the report: each item with its evidence (request lines
+   with times, screenshots), the problems found, and what could not be
+   checked and why.
+5. `vetlore stop` stops everything and restores the device.
+
+`vetlore status` shows what is running; `vetlore app <ref>` installs
+another build into the running environment.
+
+### Written checklists that run again without AI
+
+An older, more structured path writes the checks down first and runs them
+mechanically. It costs more AI calls up front; a written check then runs
+again with no AI.
 
 1. **(you)** Write the PRD in the format of
    [docs/PRD-FORMAT.md](docs/PRD-FORMAT.md) and save it under
@@ -118,6 +159,53 @@ the `todo` steps.
 
 Every command prints where its output went. `vetlore` with no arguments
 lists the commands and their flags.
+
+### Commands while the environment runs
+
+The AI session (or a person) uses these while `vetlore start` keeps the
+environment up. If you start the server and install the QA build yourself,
+`vetlore proxy` starts only the recording proxy and connects the device;
+`vetlore proxy stop` stops it.
+
+```sh
+
+# make the server fail, slow down or answer differently
+vetlore inject add --method PUT --path '/api/orders/*' --status 500 --times 1
+vetlore inject add --path '/api/orders' --delay 3s
+vetlore inject add --path '/api/me' --body '{"name":null}'
+vetlore inject add --reset          # every request: connection closed (offline)
+vetlore inject list | remove <id> | clear
+
+# what did the app send since the last look?
+vetlore requests --method PUT --path '/api/orders/*'
+# 12:01:03.120 PUT /api/orders/7 500 2ms [fault #1 status 500] body={"qty":2}
+vetlore requests --since 30s        # or --since all
+
+# instead of sleeping after an action: look, act, then wait for the
+# request (up to 10s) and watch 1s more so that duplicates show up;
+# exit code 1 if none came
+vetlore requests
+# ... tap the button ...
+vetlore requests --wait --method PUT --path '/api/orders/*'
+
+# app lifecycle and device changes
+vetlore device background 10s
+vetlore device kill-restore         # process ended in the background, then restored
+vetlore device restart
+vetlore device revoke android.permission.POST_NOTIFICATIONS
+vetlore device rotate landscape
+
+vetlore app main                    # install another build, data kept
+```
+
+Commands look for the config in `--config`, then `$VETLORE_CONFIG`, then
+`vetlore.properties` in the current folder, then
+`workspace/vetlore.properties`.
+
+A fault with `--status` answers without reaching the server. A fault with
+only `--body` lets the request through and replaces the server's answer.
+`*` in a path matches one segment, as in checklist rules. `vetlore device
+rotate` is not available on the iOS Simulator.
 
 ## What a check looks like
 
@@ -189,6 +277,13 @@ The QA build logs in without the social login screen:
     adb -s "$VETLORE_DEVICE" shell am broadcast -n com.example.app/.QaLogin --es key <key>
 <key> is the key used with POST /api/auth/login.
 ```
+
+The notes file is also where QA sessions keep what they had to discover:
+screen positions, how to create test data, and a helper script with shell
+functions (log in, open a settings screen, log out). The `vetlore-qa`
+skill reads the notes first, sources the helper script they name, and at
+the end offers additions; it does not change them without asking. Keep both
+in `workspace/`.
 
 ## Server: local or dev
 
