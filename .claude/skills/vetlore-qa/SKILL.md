@@ -43,6 +43,24 @@ will do, what you expect. A small change needs a handful of items. Include
 the failure cases the code handles (errors, retries, slow answers, app sent
 to background, process restarted) only where the change touches them.
 
+Then rework that list, without making it longer. Checks that each do one
+thing from a clean start miss bugs that need two things to meet. Where the
+list has an action that leaves something unfinished or unsaved, and an event
+that can happen meanwhile (leaving and coming back, a changed mind, a second
+request, a failure, the target being replaced or removed), merge them into
+one check:
+
+start -> leave the work unfinished -> the event happens -> finish the work ->
+compare with what was there before the event
+
+Name the concrete thing that must survive or win (the text entered, the item
+picked, the last value sent), so that losing it fails the check. Merge only
+what a user could really do, and keep what each original check was for.
+
+Preserve distinct ways of performing the same user action when they exercise
+different code paths. Before finalizing the plan, check for paths lost during
+merging and restore them or briefly explain why they can be omitted.
+
 ## 3. Check each item
 
 Read the project notes file first (`notes:` in `vetlore status`). It says
@@ -91,6 +109,11 @@ base build with `vetlore app <base>`, repeat them, then go back with
 evidence that the change works; a failure that also happens on the base is
 an existing problem, not one this change added.
 
+Where a problem came from and whether it is safe to release are separate
+questions. An existing problem that harms users is still a release risk. The
+base may also differ from the released version, so a failure on the base does
+not show that users already have it.
+
 ## 5. Report
 
 In the language of the PRD:
@@ -98,8 +121,11 @@ In the language of the PRD:
 1. A table: item, scope, what you did, expected, on the branch, on the base,
    verdict (PASS / FAIL / NOT TESTED), evidence (request lines with times,
    screenshot paths).
-2. Problems found, each with how to reproduce it and the evidence. Say
-   whether the change caused it or it exists on the base too.
+2. Problems found, each with how to reproduce it and the evidence. For each,
+   say separately:
+   - origin: this change / also on the base / unknown;
+   - release risk: how badly it harms users, how likely it is, and whether
+     they can recover. Judge it the same way whatever the origin.
 3. What you could not check and why, and what would make it checkable.
 4. Notes worth keeping for next time: facts you had to discover (login
    steps, screen positions, how to create test data) and helper functions
