@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--sub:#5c6570;--line:#dfe3e8;--code:#eef1f4;--link:#0b62c4;--high:#b3261e;--medium:#8a5300;--low:#4a5562;--ok:#1a7040;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#15181c;--card:#1e2227;--text:#e8ebee;--sub:#a0a9b4;--line:#343a42;--code:#292e35;--link:#7db5f5;--high:#ff9a92;--medium:#f0bd6a;--low:#b4bec9;--ok:#7bd3a0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+main{max-width:920px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+h2{font-size:21px;margin:48px 0 14px}
+h3{font-size:19px;line-height:1.4;margin:0}
+h4{font-size:14px;color:var(--sub);margin:20px 0 4px}
+p{margin:0}
+a{color:var(--link)}
+.pre{white-space:pre-line}
+.meta{display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--sub);font-size:14px;margin:0 0 20px}
+.meta b{font-weight:600;color:var(--text)}
+.totals{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:16px;font-weight:600}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:18px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.tags{font-size:14px;font-weight:600;color:var(--sub);margin:4px 0 12px}
+.high{color:var(--high)}.medium{color:var(--medium)}.low{color:var(--low)}
+.PASS{color:var(--ok);font-weight:600}.FAIL{color:var(--high);font-weight:600}
+ol.steps{margin:0;padding-left:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+code,pre{font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--code);border-radius:5px}
+code{padding:2px 6px}
+pre{padding:12px;overflow-x:auto;margin:0;white-space:pre}
+.code{list-style:none;margin:0;padding:0}
+button{font:inherit;font-size:14px;color:var(--text);background:var(--code);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;flex:none}
+button:focus-visible,a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.shots{display:flex;flex-wrap:wrap;gap:16px}
+figure{margin:0;width:200px}
+figure button{padding:0;border-radius:8px;overflow:hidden;display:block;width:100%}
+figure img{display:block;width:100%;max-height:440px;object-fit:contain}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.table{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:760px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{color:var(--sub);white-space:nowrap}
+dialog{border:0;padding:0;background:none;max-width:96vw;max-height:96vh}
+dialog::backdrop{background:rgba(0,0,0,.75)}
+dialog img{max-width:96vw;max-height:94vh;display:block}
+.src{display:none}
+@media (max-width:600px){.two{grid-template-columns:1fr}.top{flex-direction:column}}
+@media print{button.copy{display:none}article{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>{{.Title}}</h1>
+<div class="meta"><span>{{.Date}}</span><span>{{t "app"}} <b>{{.App}}</b></span><span>{{t "base"}} <b>{{.Base}}</b></span><span>{{t "device"}} <b>{{.Device}}</b></span></div>
+<p class="pre">{{.Summary}}</p>
+<div class="totals"><span>{{t "to_fix"}} {{len .Problems}}</span><span class="PASS">{{t "PASS"}} {{count "PASS"}}</span><span class="FAIL">{{t "FAIL"}} {{count "FAIL"}}</span><span>{{t "not_checked"}} {{len .NotChecked}}</span></div>
+
+<h2>{{t "to_fix"}}</h2>
+{{- if not .Problems}}<p>{{t "no_problems"}}</p>{{end}}
+{{- range .Problems}}
+<article id="problem-{{.ID}}">
+<div class="top"><h3>{{.ID}}. {{.Title}}</h3><button class="copy" type="button" data-done="{{t "copied"}}">{{t "copy"}}</button></div>
+<p class="tags"><span class="{{.Risk}}">{{t .Risk}}</span> · {{t .Origin}} · {{t "reproduced"}} {{.Reproduced}}</p>
+<p class="pre">{{.Symptom}}</p>
+<p class="pre {{.Risk}}">{{.RiskReason}}</p>
+<h4>{{t "steps"}}</h4>
+<ol class="steps">{{range .Steps}}<li>{{.}}</li>{{end}}</ol>
+<div class="two"><div><h4>{{t "expected"}}</h4><p class="pre">{{.Expected}}</p></div><div><h4>{{t "actual"}}</h4><p class="pre">{{.Actual}}</p></div></div>
+<h4>{{t "cause"}} ({{if .CauseConfirmed}}{{t "confirmed"}}{{else}}{{t "likely"}}{{end}})</h4>
+<p class="pre">{{.Cause}}</p>
+{{- if .Code}}<h4>{{t "code"}}</h4><ul class="code">{{range .Code}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+<h4>{{t "fix"}}</h4>
+<p class="pre">{{.Fix}}</p>
+{{- if .Requests}}<h4>{{t "requests"}}</h4><pre>{{range .Requests}}{{.}}
+{{end}}</pre>{{end}}
+{{- if .Screenshots}}<h4>{{t "screenshots"}}</h4><div class="shots">{{range .Screenshots}}<figure><button type="button" class="zoom"><img src="{{image .File}}" alt="{{.Caption}}"></button><figcaption>{{.Caption}}</figcaption></figure>{{end}}</div>{{end}}
+<div class="src">{{issue .}}</div>
+</article>
+{{- end}}
+
+<h2>{{t "checks"}}</h2>
+<div class="table"><table>
+<tr><th>{{t "item"}}</th><th>{{t "scope"}}</th><th>{{t "did"}}</th><th>{{t "expected"}}</th><th>{{t "result"}}</th><th>{{t "base"}}</th><th>{{t "verdict"}}</th></tr>
+{{- range .Checks}}
+<tr><td>{{.ID}}. {{.Item}}</td><td>{{t .Scope}}</td><td>{{.Did}}</td><td>{{.Expected}}</td><td>{{.Result}}</td><td>{{.Base}}</td><td><span class="{{.Verdict}}">{{t .Verdict}}</span>{{range .Problems}} <a href="#problem-{{.}}">{{.}}</a>{{end}}</td></tr>
+{{- end}}
+</table></div>
+{{- if .NotChecked}}
+
+<h2>{{t "not_checked"}}</h2>
+<div class="table"><table>
+<tr><th>{{t "item"}}</th><th>{{t "why"}}</th><th>{{t "how"}}</th></tr>
+{{- range .NotChecked}}
+<tr><td>{{.Item}}</td><td>{{.Why}}</td><td>{{.How}}</td></tr>
+{{- end}}
+</table></div>
+{{- end}}
+</main>
+<dialog><img alt=""></dialog>
+<script>
+document.querySelectorAll("button.copy").forEach(function (b) {
+  var label = b.textContent;
+  b.onclick = function () {
+    var text = b.closest("article").querySelector(".src").textContent;
+    var done = function () {
+      b.textContent = b.dataset.done;
+      setTimeout(function () { b.textContent = label; }, 1500);
+    };
+    // The clipboard API may be missing when the page is opened from a file.
+    var old = function () {
+      var a = document.createElement("textarea");
+      a.value = text;
+      document.body.appendChild(a);
+      a.select();
+      if (document.execCommand("copy")) done();
+      a.remove();
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, old);
+    else old();
+  };
+});
+var box = document.querySelector("dialog");
+document.querySelectorAll("button.zoom").forEach(function (b) {
+  b.onclick = function () {
+    var from = b.querySelector("img"), to = box.querySelector("img");
+    to.src = from.src;
+    to.alt = from.alt;
+    box.showModal();
+  };
+});
+box.onclick = function () { box.close(); };
+</script>
+</body>
+</html>

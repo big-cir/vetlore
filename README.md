@@ -77,9 +77,16 @@ Repeat step 3 only when the app changes in a way that breaks the patch.
    the base branch (`vetlore app main`), and how to report. Codex needs
    permission to run `adb`/`xcrun` and to reach localhost; run it with a
    sandbox that allows that.
-4. **(you)** Read the report: each item with its evidence (request lines
-   with times, screenshots), the problems found, and what could not be
-   checked and why.
+4. **(you)** Read the report, `workspace/reports/<date>-<change>/report.html`.
+   It starts with the things to fix, most serious first: how to reproduce
+   each one, its evidence, where it is in the code and how to fix it. A
+   button copies a problem as an issue. After that come every check and what
+   could not be checked. It is one local file with the screenshots inside;
+   nothing is uploaded.
+
+   The AI writes the findings to `report.json`; `vetlore report <folder>`
+   refuses it when something is missing and makes the page. For labels in
+   another language, put them in `workspace/reports/labels.json`.
 5. `vetlore stop` stops everything and restores the device.
 
 `vetlore status` shows what is running; `vetlore app <ref>` installs
@@ -326,6 +333,9 @@ workspace/                  your service (not in git)
     checks/prep/            data preparation scripts
     checks/flows/           Maestro flows
     review.json             your review decisions
+  reports/<date>-<change>/  one QA session
+    report.json             the findings, written by the AI
+    report.html             the page made from them
 runs/<time>/                one run (one subfolder per check when several run)
   report.md                 verdict, AI guess, evidence
   repeat-N/                 requests.jsonl, app.log, step logs, screen-end.png

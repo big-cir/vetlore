@@ -116,20 +116,64 @@ not show that users already have it.
 
 ## 5. Report
 
-In the language of the PRD:
+The point of the QA is the list of things to fix. Always save it to a file;
+do not leave it only in the conversation.
 
-1. A table: item, scope, what you did, expected, on the branch, on the base,
-   verdict (PASS / FAIL / NOT TESTED), evidence (request lines with times,
-   screenshot paths).
-2. Problems found, each with how to reproduce it and the evidence. For each,
-   say separately:
-   - origin: this change / also on the base / unknown;
-   - release risk: how badly it harms users, how likely it is, and whether
-     they can recover. Judge it the same way whatever the origin.
-3. What you could not check and why, and what would make it checkable.
-4. Notes worth keeping for next time: facts you had to discover (login
-   steps, screen positions, how to create test data) and helper functions
-   you wrote. Offer to add them to the project notes file and its helper
-   script; do not edit either without asking.
+Make a folder `reports/<date>-<change>/` next to the project notes file.
+Copy the screenshots you use as evidence into it and write `report.json`, in
+the language of the PRD (or of the person, without a PRD):
+
+```json
+{
+  "title": "", "lang": "en", "date": "2026-01-31",
+  "app": "name and commit", "base": "commit", "device": "model, OS version",
+  "summary": "two or three sentences: what must be fixed and what works",
+  "problems": [{
+    "id": "P1", "title": "",
+    "risk": "high | medium | low",
+    "risk_reason": "how badly it harms users, how likely it is, whether they can recover",
+    "origin": "change | existing | unknown",
+    "symptom": "what the user sees",
+    "steps": ["one action per step, from a state anyone can reach"],
+    "expected": "", "actual": "", "reproduced": "3 of 3",
+    "cause": "", "cause_confirmed": false,
+    "code": ["path/File.kt: function()"],
+    "fix": "what to change",
+    "requests": ["request lines with times"],
+    "screenshots": [{"file": "p1.png", "caption": ""}]
+  }],
+  "checks": [{
+    "id": "C1", "item": "", "scope": "new | affected",
+    "did": "", "expected": "", "result": "",
+    "base": "result on the base, or why it was not compared",
+    "verdict": "PASS | FAIL", "problems": ["P1"]
+  }],
+  "not_checked": [{"item": "", "why": "", "how": "what would make it checkable"}]
+}
+```
+
+- Read the code behind each problem to fill in `cause`, `code` and `fix`.
+  Set `cause_confirmed` only if the code or a test shows it; otherwise say
+  what is still a guess.
+- `origin` and `risk` are separate questions. Judge the risk the same way
+  whatever the origin.
+- In `reproduced`, say it if a fault was injected or data was made by hand.
+- Leave tokens, passwords and personal data out of the requests and
+  screenshots.
+
+Then run `vetlore report <folder>`. It checks that nothing is missing and
+writes `report.html`, one file with the screenshots inside. If it prints
+errors, correct `report.json` and run it again. Do not write the HTML
+yourself. For a language other than English, put the translated labels in
+`reports/labels.json` once; the names are in `internal/report/report.go`.
+
+Look at the page once, then tell the person: the things to fix, most
+important first, what could not be checked, and the path of the page with
+the command that opens it. Do not upload it anywhere.
+
+Also list notes worth keeping for next time: facts you had to discover
+(login steps, screen positions, how to create test data) and helper
+functions you wrote. Offer to add them to the project notes file and its
+helper script; do not edit either without asking.
 
 Leave the environment running and tell the person `vetlore stop` stops it.

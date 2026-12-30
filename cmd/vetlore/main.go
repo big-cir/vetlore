@@ -28,6 +28,7 @@ const usage = `usage:
   vetlore inject add|list|remove|clear ...   (vetlore inject for details)
   vetlore requests [--method M] [--path P] [--body TEXT] [--since 30s|all] [--wait [--count N] [--timeout 10s]] [--all] [--full] [--json]
   vetlore device background|restart|kill-restore|revoke|grant|rotate ...   (vetlore device for details)
+  vetlore report <dir>                       turn <dir>/report.json into one HTML file
   vetlore run --config <properties> (--check <a.yaml,b.yaml> | --plan <plan dir>) [--server-ref REF] [--server-mode local|dev] [--app-ref REF] [--repeat N] [--label NAME] [--keep-source] [--no-explain]
 `
 
@@ -75,6 +76,9 @@ func main() {
 		return
 	case "device":
 		deviceCmd(os.Args[2:])
+		return
+	case "report":
+		reportCmd(os.Args[2:])
 		return
 	case "run":
 	default:
