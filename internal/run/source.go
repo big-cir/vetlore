@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"vetlore/internal/config"
 )
@@ -19,6 +20,15 @@ import (
 func prepareSource(ctx context.Context, src, ref, dst string, extra []string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return "", err
+	}
+	// Resolve ref in the original: in a clone of a local directory, origin/main
+	// is the original's local main, not the remote's main it last fetched.
+	if ref != "" && !config.IsURL(src) {
+		commit, err := sh(ctx, src, nil, fmt.Sprintf("git rev-parse --verify --quiet %q || git rev-parse --verify --quiet %q", ref+"^{commit}", "origin/"+ref+"^{commit}"))
+		if err != nil {
+			return "", fmt.Errorf("find %s in %s: %w", ref, src, err)
+		}
+		ref = strings.TrimSpace(commit)
 	}
 	clone := "git clone -q --local"
 	if config.IsURL(src) {
